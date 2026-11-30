@@ -1,0 +1,21 @@
+name: Mover tags
+on:
+  push:
+    branches: [main]
+    paths: ['.github/tags-novas.txt']
+permissions:
+  contents: write
+jobs:
+  mover:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Aponta cada tag para o commit novo
+        run: |
+          grep -v '^#' .github/tags-novas.txt | while read -r tag sha; do
+            git cat-file -e "$sha^{commit}"
+            git tag -f "$tag" "$sha"
+            git push -f origin "refs/tags/$tag"
+          done
