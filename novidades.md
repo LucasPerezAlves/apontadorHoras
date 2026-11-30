@@ -1,2 +1,1 @@
-- Clockin: o preenchimento confere cada campo e tenta de novo quando o Clockin muda um valor sozinho
-- Clockin: se algum campo for recusado, o erro diz qual (data, horário ou descrição) e o valor que ficou
+- Clockin: o campo de data do Clockin agora usa o formato dd/mm/aaaa, e o script preenche nesse formato

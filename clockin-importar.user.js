@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Clockin ← Apontador de Horas
 // @namespace    lpalves.apontador-horas
-// @version      1.3.1
+// @version      1.3.2
 // @description  Sincroniza o Clockin com o Apontador de Horas: compara cada dia, mostra o que muda (editar, criar, excluir) e aplica pelo próprio Clockin.
 // @match        https://clockin.intranet.premiersoft.net/*
 // @grant        GM_xmlhttpRequest
@@ -321,7 +321,7 @@
   // Preenche os campos e confere; o Clockin às vezes reescreve um campo logo depois (ex.: ao trocar o projeto)
   const sameVal = (kind, got, want) => {
     got = String(got ?? '').trim(); want = String(want ?? '');
-    if (kind === 'date') { const m = got.match(/^(\d{2})\/(\d{2})\/(\d{4})$/); if (m) got = `${m[3]}-${m[2]}-${m[1]}`; return got === want; }
+    if (kind === 'date') { const iso = (v) => { const m = v.match(/^(\d{2})\/(\d{2})\/(\d{4})$/); return m ? `${m[3]}-${m[2]}-${m[1]}` : v; }; return iso(got) === iso(want.trim()); }
     if (kind === 'time') return got.slice(0, 5) === want;
     return got.replace(/\s+/g, ' ') === want.replace(/\s+/g, ' ').trim();
   };
@@ -351,7 +351,8 @@
     const st = new Date(d.s.start);
     await sleep(400);
     await fillChecked([
-      { el: date, value: ymd(st), kind: 'date', label: 'Data' },
+      // O campo de data pode ser nativo (aaaa-mm-dd) ou texto com máscara dd/mm/aaaa
+      { el: date, value: date.type === 'date' ? ymd(st) : `${pad(st.getDate())}/${pad(st.getMonth() + 1)}/${st.getFullYear()}`, kind: 'date', label: 'Data' },
       { el: t1, value: d.start, kind: 'time', label: 'Horário inicial' },
       { el: t2, value: d.end, kind: 'time', label: 'Horário final' },
       { el: ta, value: d.desc, kind: 'text', label: 'Descrição' },
