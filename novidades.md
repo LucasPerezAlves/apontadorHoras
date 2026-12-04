@@ -1,1 +1,1 @@
-- Clockin: na edição, a descrição é encontrada pelo texto atual e o campo de data não é mais confundido com ela
+- Clockin: a edição procura a descrição em todo o formulário e, quando só o horário muda, não mexe na descrição

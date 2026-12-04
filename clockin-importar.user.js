@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Clockin ← Apontador de Horas
 // @namespace    lpalves.apontador-horas
-// @version      1.3.4
+// @version      1.3.5
 // @description  Sincroniza o Clockin com o Apontador de Horas: compara cada dia, mostra o que muda (editar, criar, excluir) e aplica pelo próprio Clockin.
 // @match        https://clockin.intranet.premiersoft.net/*
 // @grant        GM_xmlhttpRequest
@@ -391,11 +391,17 @@
     const times = timesIn(form);
     // Descrição: o campo que já tem o texto atual; nunca um campo de data, horário ou duração
     const dateLike = (x) => x.type === 'date' || /Data/i.test(x.getAttribute('aria-label') || '') || /dd\/mm/i.test(x.placeholder || '') || /^\d{2}\/\d{2}\/\d{4}$/.test(x.value);
-    const cands = [...form.querySelectorAll('textarea, input[type=text], input:not([type])')].filter((x) => !times.includes(x) && !timeLike(x) && !isDur(x) && !dateLike(x));
     const norm = (v) => String(v || '').replace(/\s+/g, ' ').trim();
-    const desc = cands.find((x) => norm(x.value) === norm(e.desc)) || cands.find((x) => /Descri|atividade/i.test([x.getAttribute('aria-label'), x.placeholder, x.name].join(' '))) || form.querySelector('textarea') || (cands.length === 1 ? cands[0] : null);
-    if (!desc) { byText('button', 'Cancelar', form)?.click(); throw new Error(`Não achei a descrição na edição. Campos vistos: ${describe(form)}.`); }
-    const locked = [times[0], times[1], desc].find((x) => x.disabled || x.readOnly);
+    const pickDesc = (root) => {
+      const cands = [...root.querySelectorAll('textarea, input[type=text], input:not([type])')].filter((x) => x.type !== 'hidden' && !times.includes(x) && !timeLike(x) && !isDur(x) && !dateLike(x));
+      return cands.find((x) => norm(x.value) === norm(e.desc)) || cands.find((x) => /Descri|atividade/i.test([x.getAttribute('aria-label'), x.placeholder, x.name].join(' '))) || root.querySelector('textarea') || (cands.length === 1 ? cands[0] : null);
+    };
+    // A descrição pode ficar fora do bloco dos horários: sobe alguns níveis procurando
+    let desc = null;
+    for (let box = form, i = 0; box && i < 5 && !desc; box = box.parentElement, i++) desc = pickDesc(box);
+    const descChanges = norm(d.desc) !== norm(e.desc);
+    if (!desc && descChanges) { byText('button', 'Cancelar', form)?.click(); throw new Error(`Não achei a descrição na edição para trocar o texto. Campos vistos: ${describe(form)}.`); }
+    const locked = [times[0], times[1], descChanges ? desc : null].filter(Boolean).find((x) => x.disabled || x.readOnly);
     if (locked) { byText('button', 'Cancelar', form)?.click(); throw new Error('O Clockin não deixa editar este apontamento (campos bloqueados; talvez por já estar aprovado).'); }
     const trig = form.querySelector('[role=combobox]');
     if (trig) await selectProjectIn(trig, project);
@@ -404,7 +410,7 @@
       await fillChecked([
         { el: times[0], value: d.start, kind: 'time', label: 'Horário inicial' },
         { el: times[1], value: d.end, kind: 'time', label: 'Horário final' },
-        { el: desc, value: d.desc, kind: 'text', label: 'Descrição' },
+        ...(descChanges ? [{ el: desc, value: d.desc, kind: 'text', label: 'Descrição' }] : []),
       ], 'A edição (cancelei sem salvar)');
     } catch (err) { byText('button', 'Cancelar', form)?.click(); throw err; }
     const p = waitToast(); save.click();
