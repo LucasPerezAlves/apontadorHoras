@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Clockin ← Apontador de Horas
 // @namespace    lpalves.apontador-horas
-// @version      1.3.2
+// @version      1.3.3
 // @description  Sincroniza o Clockin com o Apontador de Horas: compara cada dia, mostra o que muda (editar, criar, excluir) e aplica pelo próprio Clockin.
 // @match        https://clockin.intranet.premiersoft.net/*
 // @grant        GM_xmlhttpRequest
@@ -368,13 +368,31 @@
     await chooseMenu(await openRowMenu(row.querySelector('button[aria-label="Ações do apontamento"]')), 'Editar');
     const save = await waitFor(() => byText('button', 'Salvar'), 4000);
     if (!save) throw new Error('O formulário de edição não abriu.');
+    // Campos de horário: nativos (type=time) ou texto com máscara HH:mm
+    const isDur = (x) => /Duração/i.test([x.getAttribute('aria-label'), x.name, x.id, ...[...(x.labels || [])].map((l) => l.textContent)].join(' '));
+    const timeLike = (x) => x.type === 'time' || /Horário/i.test(x.getAttribute('aria-label') || '') || ((x.placeholder === 'HH:mm' || /^\d{2}:\d{2}(:\d{2})?$/.test(x.value)) && !isDur(x));
+    const timesIn = (root) => {
+      const ins = [...root.querySelectorAll('input')].filter((x) => x.type !== 'hidden' && timeLike(x));
+      const ini = ins.find((x) => /Horário inicial/i.test(x.getAttribute('aria-label') || ''));
+      const fim = ins.find((x) => /Horário final/i.test(x.getAttribute('aria-label') || ''));
+      return ini && fim ? [ini, fim] : ins.slice(0, 2);
+    };
     let form = save;
-    while (form && !form.querySelector('input[type=time]')) form = form.parentElement;
-    if (!form) throw new Error('Não achei os campos de edição.');
+    while (form && timesIn(form).length < 2) form = form.parentElement;
+    const describe = (root) => [...(root || document).querySelectorAll('input, textarea')].filter((x) => x.type !== 'hidden').slice(0, 8)
+      .map((x) => `${x.tagName === 'TEXTAREA' ? 'textarea' : x.type}${x.getAttribute('aria-label') ? ' "' + x.getAttribute('aria-label') + '"' : ''}${x.placeholder ? ' [' + x.placeholder + ']' : ''}=${JSON.stringify(x.value.slice(0, 20))}${x.disabled || x.readOnly ? ' (bloqueado)' : ''}`).join(', ');
+    if (!form) {
+      let box = save; for (let i = 0; i < 6 && box.parentElement; i++) box = box.parentElement;
+      console.warn('[Apontador] edição sem campos de horário', describe(box));
+      byText('button', 'Cancelar')?.click();
+      throw new Error(`Não achei os campos de horário da edição. Campos vistos: ${describe(box) || 'nenhum'}.`);
+    }
     form.setAttribute('data-edit-row', '1');
-    const desc = [...form.querySelectorAll('input[type=text], textarea')].find((x) => x.placeholder !== 'HH:mm' && !/Duração/i.test(x.getAttribute('aria-label') || ''));
-    const times = form.querySelectorAll('input[type=time]');
-    if (!desc || times.length < 2) throw new Error('Não achei os campos de edição.');
+    const times = timesIn(form);
+    const desc = form.querySelector('textarea') || [...form.querySelectorAll('input[type=text], input:not([type])')].find((x) => !times.includes(x) && !timeLike(x) && !isDur(x));
+    if (!desc) { byText('button', 'Cancelar', form)?.click(); throw new Error(`Não achei a descrição na edição. Campos vistos: ${describe(form)}.`); }
+    const locked = [times[0], times[1], desc].find((x) => x.disabled || x.readOnly);
+    if (locked) { byText('button', 'Cancelar', form)?.click(); throw new Error('O Clockin não deixa editar este apontamento (campos bloqueados; talvez por já estar aprovado).'); }
     const trig = form.querySelector('[role=combobox]');
     if (trig) await selectProjectIn(trig, project);
     await sleep(400);

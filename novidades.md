@@ -1,1 +1,2 @@
-- Clockin: o campo de data do Clockin agora usa o formato dd/mm/aaaa, e o script preenche nesse formato
+- Clockin: a edição reconhece os novos campos de horário com máscara (HH:mm)
+- Clockin: se não achar os campos, o erro mostra quais campos o Clockin abriu; apontamento com campos bloqueados avisa em vez de travar
