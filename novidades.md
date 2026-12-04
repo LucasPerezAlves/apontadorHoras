@@ -1,2 +1,1 @@
-- Clockin: a edição reconhece os novos campos de horário com máscara (HH:mm)
-- Clockin: se não achar os campos, o erro mostra quais campos o Clockin abriu; apontamento com campos bloqueados avisa em vez de travar
+- Clockin: na edição, a descrição é encontrada pelo texto atual e o campo de data não é mais confundido com ela
