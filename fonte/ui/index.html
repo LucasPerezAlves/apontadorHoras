@@ -1194,7 +1194,7 @@
         const entries = (parseEntries(f[F_WS]) || []).filter((e) => isMine(e) && e.start && e.end);
         const who = (x) => (x && (x.uniqueName || x.displayName) || '').toLowerCase();
         return {
-          id: w.id, title: f['System.Title'] || `#${w.id}`, type: f['System.WorkItemType'] || '', state: f['System.State'] || '',
+          id: w.id, rev: w.rev || 0, title: f['System.Title'] || `#${w.id}`, type: f['System.WorkItemType'] || '', state: f['System.State'] || '',
           project, closed: closedAtOf(f, project), entries,
           removed: isRemovedState(project, f['System.WorkItemType'], f['System.State']),
           myHours: entries.reduce((a, e) => a + entryHours(e), 0),
@@ -1228,7 +1228,19 @@
       <div class="h">${fmtH(st.hours)} apontadas${st.noHours.length ? ` · <span class="warn-h">${st.noHours.length} fechado(s) sem horas</span>` : ''}</div>
       ${goal ? `<div class="pbar${n < goal ? ' low' : ''}"><i style="width:${pct}%"></i></div>` : ''}</div>`;
   }
+  // As abas Cards e Produtividade guardam uma foto dos cards; as horas que você aponta depois
+  // ficam no calendário (S.items). Usa a versão mais nova do card para as suas horas.
+  function syncMine(rows) {
+    for (const r of rows) {
+      const it = S.items.get(r.id);
+      if (!it || !Array.isArray(it.entries) || (it.rev || 0) < (r.rev || 0)) continue;
+      r.entries = it.entries.filter((e) => isMine(e) && e.start && e.end);
+      r.myHours = r.entries.reduce((a, e) => a + entryHours(e), 0);
+      r.rev = it.rev || r.rev;
+    }
+  }
   function renderProd() {
+    syncMine(P.rows);
     const el = $('.prod');
     if (S.view !== 'prod') return;
     const g = prefs.cardGoal || 0;
@@ -1584,7 +1596,7 @@
         const f = w.fields;
         const entries = (parseEntries(f[F_WS]) || []).filter((e) => isMine(e) && e.start && e.end);
         return {
-          id: w.id, title: f['System.Title'] || `#${w.id}`, type: f['System.WorkItemType'] || '', state: f['System.State'] || '',
+          id: w.id, rev: w.rev || 0, title: f['System.Title'] || `#${w.id}`, type: f['System.WorkItemType'] || '', state: f['System.State'] || '',
           parent: f['System.Parent'] || null, project: f['System.TeamProject'] || S.project,
           assignedMe: who(f['System.AssignedTo']) === S.me.email, createdMe: who(f['System.CreatedBy']) === S.me.email,
           created: f['System.CreatedDate'] ? new Date(f['System.CreatedDate']) : null,
@@ -1604,6 +1616,7 @@
   function renderCards() {
     const el = $('.cardsv');
     if (S.view !== 'cards') return;
+    syncMine(C.rows);
     if (C.editingId && el.querySelector('.c-edit-in') && !C.redraw) return; // não atrapalha quem está editando um título
     C.redraw = false;
     const m0 = C.month, m1 = new Date(m0.getFullYear(), m0.getMonth() + 1, 1);

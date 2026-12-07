@@ -1,1 +1,1 @@
-- Clockin: a edição procura a descrição em todo o formulário e, quando só o horário muda, não mexe na descrição
+- Cards e Produtividade: as horas que você aponta aparecem na hora, sem esperar a aba recarregar
